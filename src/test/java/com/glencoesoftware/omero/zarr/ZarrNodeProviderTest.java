@@ -86,7 +86,7 @@ public class ZarrNodeProviderTest {
         URI b = new URI("s3://s3.us-east-1.amazonaws.com/buck/my/test/path2");
         provider.getStoreHandle(a);
         provider.getStoreHandle(b);
-        verify(provider, times(1)).createS3Store(any(), any(), any());
+        verify(provider, times(1)).createS3Store(isNotNull(), eq("buck"), isNull());
     }
 
     @Test
@@ -134,7 +134,7 @@ public class ZarrNodeProviderTest {
                 "s3://s3.us-east-1.amazonaws.com/buck/my/test/path2?test=zarr.zarr");
         provider.getStoreHandle(a);
         provider.getStoreHandle(b);
-        verify(provider, times(1)).createS3Store(any(), any(), any());
+        verify(provider, times(1)).createS3Store(isNotNull(), eq("buck"), isNull());
     }
 
     @Test
@@ -148,6 +148,22 @@ public class ZarrNodeProviderTest {
         URI v = new URI(
                 "s3://s3.us-east-1.amazonaws.com/buck/my/test/path////?test=zarr.zarr");
         assertUsEast1BuckMyTestPathQuery(provider.getStoreHandle(v));
+    }
+
+    @Test
+    public void testS3PathAnonymousNonDefaultAWSRegion()
+            throws URISyntaxException {
+        StoreHandle v = provider.getStoreHandle(new URI(
+                "s3://s3.us-west-1.amazonaws.com/buck-west/my/test/path?anonymous=true"));
+        assertTrue(v.store instanceof S3Store);
+        assertArrayEquals(new String[] { "my/test/path" }, v.keys);
+        verify(provider)
+            .createS3Client(
+                    eq("s3.us-west-1.amazonaws.com"), eq("anonymous=true"));
+        verify(provider)
+            .createS3Store(isNotNull(), eq("buck-west"), isNull());
+        verify(provider)
+            .createAwsCredentialsProvider(eq(Map.of("anonymous", "true")));
     }
 
     @Test
@@ -210,7 +226,24 @@ public class ZarrNodeProviderTest {
                 "s3://s3.us-east-1.amazonaws.com/buck/my/test/path/myfile2.zarr?anonymous=true");
         provider.getStoreHandle(a);
         provider.getStoreHandle(b);
-        verify(provider, times(1)).createS3Store(any(), any(), any());
+        verify(provider, times(1)).createS3Store(isNotNull(), eq("buck"), isNull());
+    }
+
+    @Test
+    public void testS3PathAnonymousTwoRootsTwoStores()
+            throws URISyntaxException {
+        URI a = new URI(
+                "s3://s3.us-east-1.amazonaws.com/buck1/my/test/path/myfile.zarr?anonymous=true");
+        URI b = new URI(
+                "s3://s3.us-east-1.amazonaws.com/buck2/my/test/path/myfile2.zarr?anonymous=true");
+        provider.getStoreHandle(a);
+        provider.getStoreHandle(b);
+        verify(provider, times(2))
+            .createS3Client(eq("s3.us-east-1.amazonaws.com"), eq("anonymous=true"));
+        verify(provider, times(2))
+            .createAwsCredentialsProvider(eq(Map.of("anonymous", "true")));
+        verify(provider).createS3Store(isNotNull(), eq("buck1"), isNull());
+        verify(provider).createS3Store(isNotNull(), eq("buck2"), isNull());
     }
 
     @Test
